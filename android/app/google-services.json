@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "221190802035",
+    "firebase_url": "https://fuel-drop-bh-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "fuel-drop-bh",
+    "storage_bucket": "fuel-drop-bh.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:221190802035:android:ea6c75531506d24a82b806",
+        "android_client_info": {
+          "package_name": "bh.fueldrop.fuel_drop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGk2nMO9kVdE1fnhDffLNHo8AJg8GLZ9Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
