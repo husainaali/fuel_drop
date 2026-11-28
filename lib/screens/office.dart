@@ -67,6 +67,7 @@ class OfficeShell extends StatelessWidget {
             NavItem('Ledger', Ic.ledger, '/o/ledger'),
             NavItem('Customers', Ic.grid, '/o/customers'),
             NavItem('Team', Ic.truck, '/o/team'),
+            NavItem('Settings', Ic.user, '/o/settings'),
           ],
         ),
       );
@@ -81,7 +82,7 @@ class OfficeShell extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 18),
               child: Row(children: [
-                const FdLogo(width: 44, color: FD.paper, stroke: 10),
+                const FdLogo(width: 44, color: FD.paper),
                 const SizedBox(width: 10),
                 Text('Fuel Drop', style: FD.serif(20, color: FD.paper)),
                 const SizedBox(width: 6),
@@ -117,6 +118,12 @@ class OfficeShell extends StatelessWidget {
                 ]),
               ),
             const Spacer(),
+            TextButton.icon(
+              onPressed: () => context.go('/o/settings'),
+              icon: const FdIcon(Ic.user, color: FD.onNavyMuted, size: 18),
+              label: Text('Profile and settings', style: FD.ui(13, color: FD.onNavyMuted, weight: FontWeight.w700)),
+              style: TextButton.styleFrom(alignment: Alignment.centerLeft),
+            ),
             TextButton.icon(
               onPressed: () => context.read(sessionProvider.notifier).signOut(),
               icon: const FdIcon(Ic.logout, color: FD.onNavyMuted, size: 18),
@@ -471,7 +478,7 @@ class _DispatchMobileState extends State<_DispatchMobile> {
         padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 20, 20, 18),
         child: Column(children: [
           Row(children: [
-            const FdLogo(width: 40, color: FD.paper, stroke: 11),
+            const FdLogo(width: 40, color: FD.paper),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

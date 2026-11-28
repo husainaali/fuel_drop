@@ -8,8 +8,8 @@ import 'models.dart';
 /// All Realtime Database access.
 ///
 /// Layout (rules in database.rules.json):
-///   staff/{phone}                 role, name, tankerId — set by the office
-///   users/{uid}                   role, phone, name, companyId | tankerId
+///   admins/{uid}                  true — may manage staff accounts (admin/index.html)
+///   users/{uid}                   role, phone, name, companyId | tankerId, disabled
 ///   companies/{cid}               name, kind, cr, ownerUid
 ///   sites/{cid}/{siteId}          name, access, lat, lng
 ///   assets/{cid}/{assetId}        kind, name, fuelType, capacityL, levelPct, siteId, nfcTagId
@@ -68,10 +68,19 @@ class Repo {
 
   // ---------- users ----------
 
-  Future<Map<String, dynamic>?> staffEntry(String phone) async {
-    final s = await db.child('staff/$phone').get();
-    return s.value is Map ? (s.value as Map).map((k, v) => MapEntry('$k', v)) : null;
-  }
+  /// Drivers and office users, created on the admin page.
+  Stream<List<AppUser>> staff() => db.child('users').onValue.map((e) => [
+        for (final c in children(e.snapshot.value))
+          if (c.value['role'] == 'driver' || c.value['role'] == 'office')
+            AppUser(
+              uid: c.key,
+              role: c.value['role'] == 'office' ? Role.office : Role.driver,
+              phone: '${c.value['phone'] ?? ''}',
+              name: '${c.value['name'] ?? ''}',
+              tankerId: c.value['tankerId'] as String?,
+              disabled: c.value['disabled'] == true,
+            )
+      ]..sort((a, b) => a.name.compareTo(b.name)));
 
   Future<AppUser?> loadUser(String uid) async {
     final s = await db.child('users/$uid').get();
@@ -80,6 +89,7 @@ class Repo {
     return AppUser(
       uid: uid,
       role: Role.values.firstWhere((r) => r.name == m['role'], orElse: () => Role.customer),
+      disabled: m['disabled'] == true || !Role.values.any((r) => r.name == m['role']),
       phone: '${m['phone'] ?? ''}',
       name: '${m['name'] ?? ''}',
       companyId: m['companyId'] as String?,
@@ -104,16 +114,44 @@ class Repo {
     return AppUser(uid: uid, role: Role.customer, phone: phone, name: name, companyId: cid);
   }
 
-  Future<AppUser> linkStaff(String uid, String phone, Map<String, dynamic> staff) async {
-    final role = staff['role'] == 'office' ? Role.office : Role.driver;
-    await db.child('users/$uid').set({
-      'role': role.name,
-      'phone': phone,
-      'name': staff['name'] ?? '',
-      'tankerId': staff['tankerId'],
-    });
-    return AppUser(
-        uid: uid, role: role, phone: phone, name: '${staff['name'] ?? ''}', tankerId: staff['tankerId'] as String?);
+  // ---------- account: preferences, profile, deletion ----------
+
+  /// Notification choices saved on the profile (users/{uid}/prefs). A missing key means "on".
+  Stream<Map<String, bool>> prefs(String uid) => db
+      .child('users/$uid/prefs')
+      .onValue
+      .map((e) => e.snapshot.value is Map ? (e.snapshot.value as Map).map((k, v) => MapEntry('$k', v != false)) : <String, bool>{});
+
+  Future<void> setPref(String uid, String key, bool on) => db.child('users/$uid/prefs/$key').set(on);
+
+  Future<String?> officePhone() async => (await db.child('config/officePhone').get()).value as String?;
+
+  Future<void> updateName(AppUser me, String name) {
+    final u = <String, Object?>{'users/${me.uid}/name': name};
+    if (me.role == Role.customer && me.companyId != null) u['companies/${me.companyId}/name'] = name;
+    return db.update(u);
+  }
+
+  /// Removes the customer's profile, company, sites and assets. Returns a message
+  /// instead when the account still has orders in progress. Past orders and
+  /// invoices are kept, because the business needs them for its records.
+  Future<String?> deleteCustomer(AppUser me) async {
+    final cid = me.companyId;
+    if (cid != null) {
+      final snap = await db.child('orders').orderByChild('companyId').equalTo(cid).get();
+      final open = children(snap.value).where((e) => !FuelOrder(e.key, e.value).atLeast('signed')).length;
+      if (open > 0) {
+        return 'You still have $open open order${open == 1 ? '' : 's'}. '
+            'Wait until ${open == 1 ? 'it is' : 'they are'} delivered, or ask the office to cancel.';
+      }
+    }
+    final u = <String, Object?>{
+      'users/${me.uid}': null,
+      if (cid != null) ...{'companies/$cid': null, 'sites/$cid': null, 'assets/$cid': null},
+    };
+    _logInto(u, 'Customer', 'Account deleted by the customer · ${me.name}');
+    await db.update(u);
+    return null;
   }
 
   // ---------- customer: company, sites, assets ----------

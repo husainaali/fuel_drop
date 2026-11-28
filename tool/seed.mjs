@@ -1,5 +1,6 @@
-// Seeds staff, tankers, prices and a few demo customers/orders.
+// Seeds tankers, prices and a few demo customers/orders.
 // Usage: node tool/seed.mjs  (uses the Firebase CLI login; admin access bypasses rules)
+// Staff accounts are created on admin/index.html, not here.
 // Demo records use ids starting with "demo_" so they are easy to delete later.
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -33,13 +34,6 @@ const data = {
     officePhone: '+97336000003',
   },
   counters: { order: 20446 },
-  staff: {
-    '+97336000002': { role: 'driver', name: 'Yousif A.', tankerId: 'tk07' },
-    '+97336000003': { role: 'office', name: 'Operations desk' },
-    '+97336000011': { role: 'driver', name: 'Faisal', tankerId: 'tk01' },
-    '+97336000013': { role: 'driver', name: 'Ravi', tankerId: 'tk03' },
-    '+97336000015': { role: 'driver', name: 'Ahmed', tankerId: 'tk05' },
-  },
   tankers: {
     tk01: tanker('TK-01', 'Faisal', '+97336000011', '41188', [['diesel', 9000, 3150], ['mumtaz95', 4000, 0]], false, 26.142, 50.628),
     tk03: tanker('TK-03', 'Ravi', '+97336000013', '41190', [['diesel', 9000, 7900]], true, 26.205, 50.55),

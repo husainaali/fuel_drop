@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../router.dart';
@@ -9,6 +10,9 @@ import '../theme.dart';
 /// Stroke icons from the design files (24×24 viewBox path data).
 class Ic {
   static const back = 'M15 6l-6 6 6 6';
+  static const eye = '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+  static const eyeOff =
+      'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a9.7 9.7 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2';
   static const chevron = 'M9 6l6 6-6 6';
   static const arrow = 'M5 12h14M13 6l6 6-6 6';
   static const bolt = 'M13 2L4 14h7l-1 8 9-12h-7z';
@@ -35,6 +39,11 @@ class Ic {
       '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/>';
   static const ledger = 'M4 4h16v16H4zM4 9h16M9 9v11';
   static const download = 'M12 4v11M7 10l5 5 5-5M5 20h14';
+  static const user = '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>';
+  static const lock = '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
+  static const shield = 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z';
+  static const info = '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>';
+  static const trash = 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3';
   static const logout = 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11';
 
   static const kinds = {
@@ -71,28 +80,41 @@ class FdIcon extends StatelessWidget {
 }
 
 /// Location-pin-becomes-hose mark. [window] colours the nozzle trigger window.
+/// Calligraphy logo (assets/brand/logo_source.svg): stroke width and path data.
+/// Index 3 is the pump gauge, tinted with [FdLogo.window] when given.
+const _logoPaths = [
+  (19.6, 'M 347.1 778.3 C 347.1 778.3 115.1 843.1 89.8 730.5 C 55.7 578.8 461.1 538.3 541.7 420.0 C 603.0 330.2 566.0 244.0 495.9 213.8 C 422.0 182.0 312.8 211.5 302.5 330.3 C 294.9 418.1 422.8 629.4 576.7 722.0 C 699.5 795.9 845.6 762.9 866.3 610.4'),
+  (19.1, 'M 239.0 522.0 C 122.7 345.2 195.5 88.6 416.4 79.1 C 699.6 66.9 737.7 361.1 639.3 524.7 C 540.9 688.3 433.5 777.8 433.5 777.8 C 433.5 777.8 306.4 623.4 270.6 573.2'),
+  (18.2, 'M 1016.3 388.7 C 1016.3 388.7 985.2 368.3 961.4 362.5 C 930.9 355.1 897.6 374.1 895.7 399.3 C 892.0 450.3 899.7 572.7 899.7 572.7 C 899.7 572.7 870.4 615.3 836.2 576.2 C 831.8 524.0 835.7 412.9 835.7 412.9 C 835.7 412.9 810.6 389.3 802.7 368.9 C 798.5 358.0 825.5 281.3 837.3 250.7 C 848.5 221.9 894.0 257.4 917.0 199.0 C 963.3 198.9 990.9 237.0 994.2 242.7 C 997.6 248.4 961.9 279.4 982.1 291.6 C 1019.9 314.6 1016.3 388.7 1016.3 388.7 Z'),
+  (15.1, 'M 910.1 542.9 C 910.1 542.9 985.1 542.9 985.1 542.9 C 985.1 542.9 1009.0 544.9 1013.5 515.7 C 1018.0 486.6 1014.3 393.4 1014.3 393.4 C 1014.3 393.4 975.4 373.4 975.4 373.4 C 975.4 373.4 943.0 397.3 938.5 417.8 C 934.0 438.2 969.2 501.3 969.2 501.3'),
+  (15.8, 'M 942.4 202.8 C 942.4 202.8 983.5 123.2 1000.3 109.3 C 1017.1 95.4 1100.6 55.5 1109.6 58.3 C 1118.5 61.2 1125.6 100.4 1118.2 108.8 C 1110.9 117.2 1052.1 135.0 1036.0 147.6 C 1020.0 160.2 982.7 226.1 982.7 226.1 C 982.7 226.1 942.4 202.8 942.4 202.8 Z'),
+];
+
 class FdLogo extends StatelessWidget {
-  const FdLogo({super.key, this.width = 56, this.color = FD.navy, this.window, this.stroke = 9});
+  const FdLogo({super.key, this.width = 56, this.color = FD.navy, this.window});
   final double width;
   final Color color;
   final Color? window;
-  final double stroke;
 
   String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
   @override
   Widget build(BuildContext context) {
-    final w = window == null
-        ? ''
-        : '<path d="M161 56 L175 56 L175 76 Q168 81 161 76 Z" stroke-width="5" stroke="${_hex(window!)}"/>';
-    final svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 160" fill="none" stroke="${_hex(color)}" '
-        'stroke-width="$stroke" stroke-linecap="round" stroke-linejoin="round">'
-        '<path d="M62 140 C 46 120, 18 92, 18 62 C 18 34, 38 16, 62 16 C 88 16, 106 36, 106 62 C 106 86, 82 104, 58 94 C 42 87, 44 66, 60 64 C 78 62, 84 86, 74 108 C 70 118, 66 130, 62 140 C 78 154, 120 150, 140 124 C 150 110, 154 98, 156 88"/>'
-        '<g transform="rotate(14 168 60)"><path d="M152 88 L152 48 Q152 40 160 40 L176 40 Q184 40 184 48 L184 88 Q184 94 178 94 L158 94 Q152 94 152 88 Z"/>$w'
-        '<path d="M176 40 L176 30 Q176 24 182 24 L196 24 Q202 24 202 30 L202 40"/><path d="M184 52 L192 52 L192 66"/></g></svg>';
-    return SvgPicture.string(svg, width: width, height: width * 160 / 220);
+    // The artwork's strokes are ~1.6% of its width: thicken them at small sizes
+    // so the line never renders thinner than ~1.6 logical px.
+    final boost = (1.6 / (17 * width / _vbW)).clamp(1.0, 3.0);
+    final paths = [
+      for (final (i, (w, d)) in _logoPaths.indexed)
+        '<path d="$d" stroke-width="${(w * boost).toStringAsFixed(1)}" '
+            'stroke="${_hex(i == 3 && window != null ? window! : color)}"/>'
+    ].join();
+    final svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 40 $_vbW $_vbH" fill="none" '
+        'stroke-linecap="round" stroke-linejoin="round" opacity="${color.a}">$paths</svg>';
+    return SvgPicture.string(svg, width: width, height: width * _vbH / _vbW);
   }
 }
+
+const double _vbW = 1080, _vbH = 770;
 
 /// 44×44 rounded square icon button (back, notifications…).
 class SquareButton extends StatelessWidget {
@@ -500,12 +522,22 @@ class FdField extends StatelessWidget {
     this.dark = false,
     this.focused = false,
     this.onChanged,
+    this.obscure = false,
+    this.suffixIcon,
+    this.autofillHints,
+    this.inputFormatters,
+    this.action,
+    this.onSubmitted,
   });
   final TextEditingController controller;
   final String? label, suffix, hint;
-  final bool mono, dark, focused;
+  final bool mono, dark, focused, obscure;
   final TextInputType? keyboard;
-  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onChanged, onSubmitted;
+  final Widget? suffixIcon;
+  final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextInputAction? action;
 
   @override
   Widget build(BuildContext context) {
@@ -514,6 +546,11 @@ class FdField extends StatelessWidget {
       controller: controller,
       keyboardType: keyboard,
       onChanged: onChanged,
+      obscureText: obscure,
+      autofillHints: autofillHints,
+      inputFormatters: inputFormatters,
+      textInputAction: action,
+      onSubmitted: onSubmitted,
       style: mono ? FD.mono(16, color: fg, weight: FontWeight.w700) : FD.ui(15, color: fg, weight: FontWeight.w600),
       cursorColor: dark ? FD.amber : FD.navy,
       decoration: InputDecoration(
@@ -521,6 +558,7 @@ class FdField extends StatelessWidget {
         hintText: hint,
         hintStyle: FD.ui(15, color: dark ? FD.nightMuted : FD.grey),
         suffixText: suffix,
+        suffixIcon: suffixIcon,
         suffixStyle: FD.ui(13, color: dark ? FD.nightMuted : FD.muted),
         filled: true,
         fillColor: dark ? FD.navy : FD.card,
@@ -583,6 +621,6 @@ class PhoneFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
         color: bg,
-        child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: child)),
+        child: Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: child)),
       );
 }

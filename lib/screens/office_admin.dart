@@ -71,7 +71,7 @@ class CustomersScreen extends StatelessWidget {
       );
 }
 
-// Drivers & tankers: staff/{phone} entries are what lets a driver or office user sign in.
+// Drivers & tankers. Staff accounts are created by an admin on the admin web page.
 class TeamScreen extends StatelessWidget {
   const TeamScreen({super.key});
 
@@ -80,31 +80,31 @@ class TeamScreen extends StatelessWidget {
         section: 3,
         child: Live<List<Tanker>>(
           Repo.i.tankers(),
-          builder: (context, tankers) => Live<Map<String, Map<String, dynamic>>>(
-            Repo.i.db.child('staff').onValue.map((e) => {for (final c in children(e.snapshot.value)) c.key: c.value}),
+          builder: (context, tankers) => Live<List<AppUser>>(
+            Repo.i.staff(),
             builder: (context, staff) => _page(
               context,
               'Drivers & tankers',
-              'Staff sign in with their phone number once listed here',
+              'Staff accounts are created by an admin on the admin page',
               [
                 Text('STAFF', style: FD.label()),
                 const SizedBox(height: 8),
-                for (final s in staff.entries)
+                for (final s in staff)
                   Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(color: FD.card, borderRadius: BorderRadius.circular(16)),
                     child: Row(children: [
-                      ActorTag(s.value['role'] == 'office' ? 'Office' : 'Driver'),
+                      ActorTag(s.role == Role.office ? 'Office' : 'Driver'),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${s.value['name']}', style: FD.ui(14, weight: FontWeight.w800)),
-                          Text(s.key, style: FD.mono(12, color: FD.muted)),
+                          Text(s.name, style: FD.ui(14, weight: FontWeight.w800)),
+                          Text(s.disabled ? '${s.phone} · disabled' : s.phone, style: FD.mono(12, color: FD.muted)),
                         ]),
                       ),
-                      if (s.value['tankerId'] != null)
-                        Text(tankers.where((t) => t.id == s.value['tankerId']).firstOrNull?.code ?? '—',
+                      if (s.tankerId != null)
+                        Text(tankers.where((t) => t.id == s.tankerId).firstOrNull?.code ?? '—',
                             style: FD.mono(13, weight: FontWeight.w700)),
                     ]),
                   ),
@@ -119,85 +119,14 @@ class TeamScreen extends StatelessWidget {
                   ]);
                 }),
               ],
-              action: Row(mainAxisSize: MainAxisSize.min, children: [
-                SizedBox(
-                  width: 140,
-                  child: FdButton('+ Tanker', kind: BtnKind.outline, height: 44, radius: 12, fontSize: 14,
-                      onTap: () => showDialog(context: context, builder: (_) => const _TankerDialog())),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 140,
-                  child: FdButton('+ Staff', kind: BtnKind.navy, height: 44, radius: 12, fontSize: 14,
-                      onTap: () => showDialog(context: context, builder: (_) => _StaffDialog(tankers: tankers))),
-                ),
-              ]),
+              action: SizedBox(
+                width: 140,
+                child: FdButton('+ Tanker', kind: BtnKind.outline, height: 44, radius: 12, fontSize: 14,
+                    onTap: () => showDialog(context: context, builder: (_) => const _TankerDialog())),
+              ),
             ),
           ),
         ),
-      );
-}
-
-class _StaffDialog extends StatefulWidget {
-  const _StaffDialog({required this.tankers});
-  final List<Tanker> tankers;
-
-  @override
-  State<_StaffDialog> createState() => _StaffDialogState();
-}
-
-class _StaffDialogState extends State<_StaffDialog> {
-  final name = TextEditingController();
-  final phone = TextEditingController();
-  String role = 'driver';
-  String? tankerId;
-
-  Future<void> save() async {
-    final digits = phone.text.replaceAll(RegExp(r'\D'), '');
-    if (name.text.trim().isEmpty || digits.length != 8) {
-      toast(context, 'Enter a name and an 8-digit Bahrain number');
-      return;
-    }
-    final e164 = '+973$digits';
-    final u = <String, Object?>{
-      'staff/$e164': {'role': role, 'name': name.text.trim(), 'tankerId': role == 'driver' ? tankerId : null},
-    };
-    if (role == 'driver' && tankerId != null) {
-      u['tankers/$tankerId/driverName'] = name.text.trim();
-      u['tankers/$tankerId/driverPhone'] = e164;
-    }
-    await Repo.i.db.update(u);
-    await Repo.i.log('Office', 'Added ${role == 'driver' ? 'driver' : 'office user'} ${name.text.trim()}');
-    if (mounted) Navigator.pop(context);
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        backgroundColor: FD.paper,
-        title: Text('Add staff', style: FD.serif(22)),
-        content: SizedBox(
-          width: 380,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Segmented(options: const ['Driver', 'Office'], index: role == 'driver' ? 0 : 1, onChanged: (i) => setState(() => role = i == 0 ? 'driver' : 'office')),
-            const SizedBox(height: 12),
-            FdField(controller: name, label: 'Name', hint: 'Yousif A.'),
-            const SizedBox(height: 12),
-            FdField(controller: phone, label: 'Mobile (+973)', mono: true, hint: '3600 0000', keyboard: TextInputType.phone),
-            if (role == 'driver') ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: tankerId,
-                decoration: const InputDecoration(labelText: 'Tanker'),
-                items: [for (final t in widget.tankers) DropdownMenuItem(value: t.id, child: Text('${t.code} · ${t.plate}'))],
-                onChanged: (v) => setState(() => tankerId = v),
-              ),
-            ],
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: save, child: const Text('Save')),
-        ],
       );
 }
 

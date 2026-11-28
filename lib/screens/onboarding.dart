@@ -1,22 +1,23 @@
-import 'dart:async';
-
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../data/models.dart';
 import '../data/session.dart';
 import '../router.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/entrance_fader.dart';
 
-// 01 Welcome · choose role
+/// Staggered entrance for the n-th element of a form.
+Widget _enter(int i, Widget child) =>
+    EntranceFader(delay: Duration(milliseconds: 70 * i), offset: 18, blur: 4, child: child);
+
+// 01 Welcome
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    Widget role(String title, String sub, String icon, Color iconBg, Color iconFg, Role r, {bool primary = false}) =>
+    Widget choice(String title, String sub, String icon, Color iconBg, Color iconFg, String to, {bool primary = false}) =>
         Material(
           color: FD.card,
           shape: RoundedRectangleBorder(
@@ -25,7 +26,7 @@ class WelcomeScreen extends StatelessWidget {
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
-            onTap: () => context.go('/login?role=${r.name}'),
+            onTap: () => context.go(to),
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Row(children: [
@@ -60,49 +61,63 @@ class WelcomeScreen extends StatelessWidget {
               ),
               padding: EdgeInsets.fromLTRB(28, 56 + MediaQuery.paddingOf(context).top / 2, 28, 40),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const FdLogo(width: 132, color: FD.paper, window: FD.amber, stroke: 7),
+                const EntranceFader(blur: 8, child: FdLogo(width: 150, color: FD.paper, window: FD.amber)),
                 const SizedBox(height: 18),
-                Text('Fuel Drop', style: FD.serif(46, color: FD.paper, height: 1)),
+                _enter(1, Text('Fuel Drop', style: FD.serif(46, color: FD.paper, height: 1))),
                 const SizedBox(height: 18),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
-                  child: Text(
-                    'Fueling you, wherever you are — vehicles, boats, generators and machines, refilled on site.',
-                    style: FD.ui(16, color: FD.line, height: 1.45),
+                _enter(
+                  2,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 280),
+                    child: Text(
+                      'Fueling you, wherever you are — vehicles, boats, generators and machines, refilled on site.',
+                      style: FD.ui(16, color: FD.line, height: 1.45),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 18),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final f in fuelTypes)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: f == 'diesel' ? FD.amber : null,
-                        borderRadius: BorderRadius.circular(999),
-                        border: f == 'diesel' ? null : Border.all(color: FD.nightLine),
+                _enter(
+                  3,
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final f in fuelTypes)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: f == 'diesel' ? FD.amber : null,
+                          borderRadius: BorderRadius.circular(999),
+                          border: f == 'diesel' ? null : Border.all(color: FD.nightLine),
+                        ),
+                        child: Text(fuelTag(f),
+                            style: FD.mono(12,
+                                color: f == 'diesel' ? FD.navy : FD.paper,
+                                weight: f == 'diesel' ? FontWeight.w700 : FontWeight.w500)),
                       ),
-                      child: Text(fuelTag(f),
-                          style: FD.mono(12,
-                              color: f == 'diesel' ? FD.navy : FD.paper,
-                              weight: f == 'diesel' ? FontWeight.w700 : FontWeight.w500)),
-                    ),
-                ]),
+                  ]),
+                ),
               ]),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('CONTINUE AS', style: FD.mono(12, color: FD.muted, letterSpacing: 1.5)),
+                _enter(4, Text('GET STARTED', style: FD.mono(12, color: FD.muted, letterSpacing: 1.5))),
                 const SizedBox(height: 14),
-                role('Customer', 'Order fuel for your fleet, boats, generators', Ic.building, FD.amber, FD.navy,
-                    Role.customer,
-                    primary: true),
+                _enter(
+                  5,
+                  choice('Sign in', 'Customers, drivers and office staff', Ic.arrow, FD.amber, FD.navy, '/login',
+                      primary: true),
+                ),
                 const SizedBox(height: 14),
-                role('Tanker driver', 'Route, dispensing and customer sign-off', Ic.truck, FD.navy, FD.paper,
-                    Role.driver),
+                _enter(
+                  6,
+                  choice('New customer', 'Create an account to order fuel', Ic.building, FD.navy, FD.paper,
+                      '/register'),
+                ),
                 const SizedBox(height: 14),
-                role('Management office', 'Dispatch, tankers and reconciliation', Ic.office, FD.teal, FD.paper,
-                    Role.office),
+                _enter(
+                  7,
+                  Text('Drivers and office staff: your account is set up by the office.',
+                      textAlign: TextAlign.center, style: FD.ui(13, color: FD.muted)),
+                ),
               ]),
             ),
             const SizedBox(height: 8),
@@ -114,117 +129,17 @@ class WelcomeScreen extends StatelessWidget {
   }
 }
 
-// 02 Sign in — Company/Individual, CR no., phone + OTP
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.role});
-  final Role role;
-
-  @override
-  State<LoginScreen> createState() => _LoginScreenState();
-}
-
-class _LoginScreenState extends State<LoginScreen> {
-  int kind = 0; // 0 company, 1 individual
-  final cr = TextEditingController();
-  final name = TextEditingController();
-  final phone = TextEditingController();
-  final otp = TextEditingController();
-  final otpFocus = FocusNode();
-  bool codeSent = false;
-  bool busy = false;
-  String? error;
-  int resendIn = 0;
-  Timer? timer;
-
-  bool get isCustomer => widget.role == Role.customer;
-
-  @override
-  void initState() {
-    super.initState();
-    otp.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    for (final c in [cr, name, phone, otp]) {
-      c.dispose();
-    }
-    otpFocus.dispose();
-    super.dispose();
-  }
-
-  String get e164 => '+973${phone.text.replaceAll(RegExp(r'\D'), '')}';
-
-  Future<void> send() async {
-    final digits = phone.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length != 8) {
-      setState(() => error = 'Enter your 8-digit Bahrain mobile number');
-      return;
-    }
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      await context.read(sessionProvider.notifier).sendCode(e164);
-      if (!mounted) return;
-      setState(() {
-        codeSent = true;
-        resendIn = 60;
-      });
-      timer?.cancel();
-      timer = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (resendIn <= 1) t.cancel();
-        if (mounted) setState(() => resendIn--);
-      });
-      otpFocus.requestFocus();
-      if (FirebaseAuth.instance.currentUser != null) await verify(); // Android auto-retrieval
-    } on FirebaseAuthException catch (e) {
-      setState(() => error = e.message ?? e.code);
-    } catch (e) {
-      setState(() => error = '$e');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> verify() async {
-    final session = context.read(sessionProvider.notifier);
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final u = await session.verify(otp.text);
-      final err = await session.finishSignIn(
-        fbUser: u,
-        wanted: widget.role,
-        kind: kind == 0 ? 'company' : 'individual',
-        name: name.text,
-        cr: kind == 0 && cr.text.trim().isNotEmpty ? cr.text.trim() : null,
-      );
-      if (err != null) setState(() => error = err);
-      // On success the router redirects to the role's home.
-    } on FirebaseAuthException catch (e) {
-      setState(() => error = e.code == 'invalid-verification-code' ? 'That code is not right' : (e.message ?? e.code));
-    } catch (e) {
-      setState(() => error = '$e');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
+/// Shared layout for sign in and registration.
+class _AuthPage extends StatelessWidget {
+  const _AuthPage({required this.title, required this.sub, required this.fields, required this.button, this.footer});
+  final String title, sub;
+  final List<Widget> fields;
+  final Widget button;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
-    final title = switch (widget.role) {
-      Role.customer => 'Sign in to order fuel',
-      Role.driver => 'Driver sign in',
-      Role.office => 'Office sign in',
-    };
-    final sub = isCustomer
-        ? 'One account for your whole operation — invite your site managers later.'
-        : 'Use the mobile number the office registered for you.';
+    var i = 0;
     return Scaffold(
       body: PhoneFrame(
         child: SafeArea(
@@ -232,84 +147,25 @@ class _LoginScreenState extends State<LoginScreen> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    SquareButton(icon: Ic.back, label: 'Back', onTap: () => context.go('/')),
-                    const FdLogo(width: 56),
+                padding: const EdgeInsets.all(24),
+                child: AutofillGroup(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      SquareButton(icon: Ic.back, label: 'Back', onTap: () => context.go('/')),
+                      const FdLogo(width: 64),
+                    ]),
+                    const SizedBox(height: 24),
+                    _enter(i++, Text(title, style: FD.serif(34, height: 1.1))),
+                    const SizedBox(height: 8),
+                    _enter(i++, Text(sub, style: FD.ui(15, color: FD.muted, height: 1.5))),
+                    const SizedBox(height: 24),
+                    for (final f in fields) _enter(i++, f),
+                    const Spacer(),
+                    const SizedBox(height: 24),
+                    _enter(i++, button),
+                    if (footer != null) ...[const SizedBox(height: 14), _enter(i++, footer!)],
                   ]),
-                  const SizedBox(height: 24),
-                  Text(title, style: FD.serif(34, height: 1.1)),
-                  const SizedBox(height: 8),
-                  Text(sub, style: FD.ui(15, color: FD.muted, height: 1.5)),
-                  const SizedBox(height: 24),
-                  if (isCustomer) ...[
-                    Segmented(options: const ['Company', 'Individual'], index: kind, onChanged: (i) => setState(() => kind = i)),
-                    const SizedBox(height: 24),
-                    FdField(controller: name, label: kind == 0 ? 'Company name' : 'Full name', hint: kind == 0 ? 'Al Noor Marine & Logistics' : 'Your name'),
-                    if (kind == 0) ...[
-                      const SizedBox(height: 16),
-                      FdField(controller: cr, label: 'Commercial registration (CR) no.', mono: true, hint: 'CR 123456-1'),
-                    ],
-                    const SizedBox(height: 24),
-                  ],
-                  Text('Mobile number', style: FD.ui(13, weight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Container(
-                      height: 52,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: FD.navy, borderRadius: BorderRadius.circular(14)),
-                      child: Text('+973', style: FD.mono(15, color: FD.paper, weight: FontWeight.w700)),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FdField(
-                        controller: phone,
-                        mono: true,
-                        hint: '3600 0000',
-                        focused: !codeSent,
-                        keyboard: TextInputType.phone,
-                      ),
-                    ),
-                  ]),
-                  if (codeSent) ...[
-                    const SizedBox(height: 24),
-                    Text('Enter the 6-digit code we sent', style: FD.ui(13, weight: FontWeight.w700)),
-                    const SizedBox(height: 10),
-                    OtpBoxes(controller: otp, focusNode: otpFocus, onComplete: verify),
-                    const SizedBox(height: 10),
-                    resendIn > 0
-                        ? Text.rich(TextSpan(style: FD.ui(13, color: FD.muted), children: [
-                            const TextSpan(text: 'Resend code in '),
-                            TextSpan(
-                                text: '00:${resendIn.toString().padLeft(2, '0')}',
-                                style: FD.mono(13, color: FD.navy, weight: FontWeight.w700)),
-                          ]))
-                        : GestureDetector(
-                            onTap: busy ? null : send,
-                            child: Text('Resend code',
-                                style: FD.ui(13, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline)),
-                          ),
-                  ],
-                  if (error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(error!, style: FD.ui(13, color: FD.red, weight: FontWeight.w600)),
-                  ],
-                  const Spacer(),
-                  const SizedBox(height: 24),
-                  FdButton(
-                    codeSent ? 'Verify & continue' : 'Send code',
-                    trailingIcon: Ic.arrow,
-                    height: 58,
-                    busy: busy,
-                    onTap: codeSent ? (otp.text.length == 6 ? verify : null) : send,
-                  ),
-                  const SizedBox(height: 12),
-                  Text('Secured with Firebase Authentication',
-                      textAlign: TextAlign.center, style: FD.ui(12, color: FD.muted)),
-                ]),
+                ),
               ),
             ),
           ]),
@@ -319,59 +175,251 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Six OTP boxes over one hidden text field.
-class OtpBoxes extends StatefulWidget {
-  const OtpBoxes({super.key, required this.controller, required this.focusNode, required this.onComplete});
+/// +973 prefix and an 8-digit Bahrain mobile number.
+class _PhoneField extends StatelessWidget {
+  const _PhoneField({required this.controller});
   final TextEditingController controller;
-  final FocusNode focusNode;
-  final VoidCallback onComplete;
 
   @override
-  State<OtpBoxes> createState() => _OtpBoxesState();
-}
-
-class _OtpBoxesState extends State<OtpBoxes> {
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.controller.text;
-    return Stack(children: [
-      Row(children: [
-        for (var i = 0; i < 6; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Mobile number', style: FD.ui(13, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Row(children: [
+          Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: FD.navy, borderRadius: BorderRadius.circular(14)),
+            child: Text('+973', style: FD.mono(15, color: FD.paper, weight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 8),
           Expanded(
-            child: Container(
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: FD.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: i == t.length && widget.focusNode.hasFocus ? FD.amber : (i < t.length ? FD.navy : FD.line),
-                  width: i == t.length && widget.focusNode.hasFocus ? 2 : 1.5,
-                ),
-              ),
-              child: Text(i < t.length ? t[i] : '', style: FD.mono(22, weight: FontWeight.w700)),
+            child: FdField(
+              controller: controller,
+              mono: true,
+              hint: '3600 0000',
+              keyboard: TextInputType.phone,
+              // "username" lets iOS Keychain / Google save the number with the password.
+              autofillHints: const [AutofillHints.username],
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
+              action: TextInputAction.next,
             ),
           ),
-        ]
-      ]),
-      Positioned.fill(
-        child: Opacity(
-          opacity: 0,
-          child: TextField(
-            controller: widget.controller,
-            focusNode: widget.focusNode,
-            keyboardType: TextInputType.number,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-            showCursor: false,
-            onChanged: (v) {
-              setState(() {});
-              if (v.length == 6) widget.onComplete();
-            },
+        ]),
+      ]);
+}
+
+class _PasswordField extends StatefulWidget {
+  const _PasswordField({required this.controller, this.label = 'Password', this.isNew = false, this.onSubmitted});
+  final TextEditingController controller;
+  final String label;
+  final bool isNew;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<_PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<_PasswordField> {
+  bool hidden = true;
+
+  @override
+  Widget build(BuildContext context) => FdField(
+        controller: widget.controller,
+        label: widget.label,
+        obscure: hidden,
+        hint: widget.isNew ? 'At least 6 characters' : null,
+        autofillHints: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
+        action: widget.onSubmitted == null ? TextInputAction.next : TextInputAction.done,
+        onSubmitted: widget.onSubmitted,
+        suffixIcon: IconButton(
+          tooltip: hidden ? 'Show password' : 'Hide password',
+          onPressed: () => setState(() => hidden = !hidden),
+          icon: FdIcon(hidden ? Ic.eye : Ic.eyeOff, size: 20, color: FD.muted),
+        ),
+      );
+}
+
+Widget _error(String? e) => AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      child: e == null
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(e, style: FD.ui(13, color: FD.red, weight: FontWeight.w600)),
+            ),
+    );
+
+String? _e164(TextEditingController phone) {
+  final digits = phone.text.replaceAll(RegExp(r'\D'), '');
+  return digits.length == 8 ? '+973$digits' : null;
+}
+
+// 02 Sign in — everyone, phone + password
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final phone = TextEditingController();
+  final password = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    phone.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    final e164 = _e164(phone);
+    if (e164 == null) return setState(() => error = 'Enter your 8-digit Bahrain mobile number');
+    if (password.text.isEmpty) return setState(() => error = 'Enter your password');
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final err = await context.read(sessionProvider.notifier).signIn(e164, password.text);
+    // On success the navigator moves to the role's home screen.
+    if (mounted) {
+      setState(() {
+        busy = false;
+        error = err;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _AuthPage(
+        title: 'Welcome back',
+        sub: 'Sign in with your mobile number and password.',
+        fields: [
+          _PhoneField(controller: phone),
+          const SizedBox(height: 16),
+          _PasswordField(controller: password, onSubmitted: (_) => submit()),
+          _error(error),
+        ],
+        button: FdButton('Sign in', trailingIcon: Ic.arrow, height: 58, busy: busy, onTap: submit),
+        footer: Center(
+          child: TextButton(
+            onPressed: () => context.go('/register'),
+            child: Text.rich(TextSpan(style: FD.ui(14, color: FD.muted), children: [
+              const TextSpan(text: 'New customer? '),
+              TextSpan(text: 'Create an account', style: FD.ui(14, weight: FontWeight.w800)),
+            ])),
           ),
         ),
-      ),
-    ]);
+      );
+}
+
+// 03 Register — customers only (company or individual)
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  int kind = 0; // 0 company, 1 individual
+  final cr = TextEditingController();
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  final password = TextEditingController();
+  final confirm = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    for (final c in [cr, name, phone, password, confirm]) {
+      c.dispose();
+    }
+    super.dispose();
   }
+
+  Future<void> submit() async {
+    final e164 = _e164(phone);
+    final err = name.text.trim().isEmpty
+        ? 'Enter your ${kind == 0 ? 'company' : 'full'} name'
+        : e164 == null
+            ? 'Enter your 8-digit Bahrain mobile number'
+            : password.text.length < 6
+                ? 'Password must be at least 6 characters'
+                : password.text != confirm.text
+                    ? 'Passwords do not match'
+                    : null;
+    if (err != null) return setState(() => error = err);
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final result = await context.read(sessionProvider.notifier).register(
+          e164: e164!,
+          password: password.text,
+          kind: kind == 0 ? 'company' : 'individual',
+          name: name.text.trim(),
+          cr: kind == 0 && cr.text.trim().isNotEmpty ? cr.text.trim() : null,
+        );
+    if (mounted) {
+      setState(() {
+        busy = false;
+        error = result;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _AuthPage(
+        title: 'Create your account',
+        sub: 'One account for your whole operation — invite your site managers later.',
+        fields: [
+          Segmented(options: const ['Company', 'Individual'], index: kind, onChanged: (i) => setState(() => kind = i)),
+          const SizedBox(height: 20),
+          FdField(
+            controller: name,
+            label: kind == 0 ? 'Company name' : 'Full name',
+            hint: kind == 0 ? 'Al Noor Marine & Logistics' : 'Your name',
+            autofillHints: [kind == 0 ? AutofillHints.organizationName : AutofillHints.name],
+            action: TextInputAction.next,
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            child: kind == 0
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: FdField(
+                        controller: cr,
+                        label: 'Commercial registration (CR) no.',
+                        mono: true,
+                        hint: 'CR 123456-1',
+                        action: TextInputAction.next),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          const SizedBox(height: 20),
+          _PhoneField(controller: phone),
+          const SizedBox(height: 16),
+          _PasswordField(controller: password, isNew: true),
+          const SizedBox(height: 16),
+          _PasswordField(controller: confirm, label: 'Confirm password', isNew: true, onSubmitted: (_) => submit()),
+          _error(error),
+        ],
+        button: FdButton('Create account', trailingIcon: Ic.arrow, height: 58, busy: busy, onTap: submit),
+        footer: Center(
+          child: TextButton(
+            onPressed: () => context.go('/login'),
+            child: Text.rich(TextSpan(style: FD.ui(14, color: FD.muted), children: [
+              const TextSpan(text: 'Already have an account? '),
+              TextSpan(text: 'Sign in', style: FD.ui(14, weight: FontWeight.w800)),
+            ])),
+          ),
+        ),
+      );
 }

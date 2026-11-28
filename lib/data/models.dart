@@ -31,7 +31,16 @@ class AppUser {
   final String name;
   final String? companyId;
   final String? tankerId;
-  AppUser({required this.uid, required this.role, required this.phone, required this.name, this.companyId, this.tankerId});
+  final bool disabled; // set by an admin; the app signs the user out
+  AppUser({
+    required this.uid,
+    required this.role,
+    required this.phone,
+    required this.name,
+    this.companyId,
+    this.tankerId,
+    this.disabled = false,
+  });
 }
 
 class Company {

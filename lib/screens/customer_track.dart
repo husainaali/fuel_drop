@@ -238,7 +238,7 @@ class _RouteMap extends StatelessWidget {
     if (pts.isEmpty) {
       return ColoredBox(
         color: FD.navy,
-        child: Center(child: FdLogo(width: 110, color: FD.paper.withValues(alpha: 0.25), stroke: 8)),
+        child: Center(child: FdLogo(width: 110, color: FD.paper.withValues(alpha: 0.25))),
       );
     }
     return FlutterMap(
@@ -269,7 +269,7 @@ class _RouteMap extends StatelessWidget {
               width: 48,
               height: 40,
               alignment: Alignment.topCenter,
-              child: const FdLogo(width: 48, color: FD.paper, stroke: 12),
+              child: const FdLogo(width: 48, color: FD.paper),
             ),
           if (truck != null)
             Marker(

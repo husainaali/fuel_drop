@@ -92,7 +92,7 @@ class _HomeBody extends StatelessWidget {
             Text(me.name, style: FD.serif(22), maxLines: 2, overflow: TextOverflow.ellipsis),
           ]),
         ),
-        SquareButton(icon: Ic.bell, label: 'Account', onTap: () => _accountSheet(context, me)),
+        SquareButton(icon: Ic.user, label: 'Profile and settings', onTap: () => context.go('/c/settings')),
       ]),
       const SizedBox(height: 16),
       Container(
@@ -151,26 +151,6 @@ class _HomeBody extends StatelessWidget {
     ]);
   }
 }
-
-void _accountSheet(BuildContext context, AppUser me) => showModalBottomSheet(
-      context: context,
-      backgroundColor: FD.paper,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(me.name, style: FD.serif(22)),
-            const SizedBox(height: 4),
-            Text(me.phone, style: FD.mono(14, color: FD.muted)),
-            const SizedBox(height: 20),
-            FdButton('Sign out', kind: BtnKind.outline, icon: Ic.logout, onTap: () {
-              Navigator.pop(context);
-              context.read(sessionProvider.notifier).signOut();
-            }),
-          ]),
-        ),
-      ),
-    );
 
 class _ActiveBanner extends StatelessWidget {
   const _ActiveBanner(this.o);

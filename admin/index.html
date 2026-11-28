@@ -1,0 +1,404 @@
+<!doctype html>
+<!--
+  Fuel Drop admin — create and manage driver and office accounts.
+  Run locally:  python3 -m http.server 5050 -d admin   then open http://localhost:5050
+  Only users listed under admins/{uid} can use it (create the first one with tool/make_admin.mjs).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel Drop Admin</title>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&family=Fraunces:opsz,wght@9..144,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #1F2A44; --paper: #F3EFE6; --card: #FBF9F4; --line: #D9D3C5; --amber: #E9A23B;
+    --teal: #2E6B66; --red: #B4432F; --muted: #4A5468; --grey: #8A93A6;
+    --ui: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --serif: Fraunces, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--navy); font: 15px/1.45 var(--ui); }
+  [hidden] { display: none !important; }
+  header { background: var(--navy); color: var(--paper); padding: 18px 24px; display: flex; align-items: center; gap: 12px; }
+  header h1 { font: 500 22px var(--serif); margin: 0; }
+  header .tag { font: 500 11px var(--mono); letter-spacing: 1.5px; color: #C9C3B5; }
+  header .spacer { flex: 1; }
+  header .who { font-size: 13px; color: #C9C3B5; }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+  h2 { font: 500 28px var(--serif); margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 22px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-weight: 700; font-size: 13px; margin: 14px 0 6px; }
+  input, select { width: 100%; font: 600 15px var(--ui); color: var(--navy); background: #fff; border: 1.5px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; outline: none; }
+  input:focus, select:focus { border-color: var(--navy); }
+  .phone { display: flex; gap: 8px; }
+  .phone span { background: var(--navy); color: var(--paper); font: 700 15px var(--mono); border-radius: 12px; padding: 12px 14px; }
+  .phone input, input.mono { font-family: var(--mono); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .seg { display: flex; background: #E7E1D3; border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 9px; border-radius: 9px; font: 700 14px var(--ui); color: var(--muted); cursor: pointer; }
+  .seg button.on { background: var(--navy); color: var(--paper); }
+  .btn { border: 0; border-radius: 14px; padding: 13px 18px; font: 800 15px var(--ui); cursor: pointer; background: var(--amber); color: var(--navy); }
+  .btn.block { width: 100%; margin-top: 20px; }
+  .btn.ghost { background: none; border: 1.5px solid var(--line); padding: 7px 12px; font-size: 13px; border-radius: 10px; }
+  .btn.small { padding: 9px 12px; font-size: 13px; border-radius: 10px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .err { color: var(--red); font-weight: 600; font-size: 13px; margin-top: 12px; min-height: 1em; }
+  .ok { background: #CFE1DE; color: var(--teal); border-radius: 12px; padding: 12px 14px; margin-top: 14px; font-size: 14px; }
+  .ok code { font: 700 14px var(--mono); }
+  .login { max-width: 400px; margin: 60px auto; }
+  table { width: 100%; border-collapse: collapse; }
+  .tablewrap { overflow-x: auto; }
+  th { text-align: left; font: 500 11px var(--mono); letter-spacing: 1.2px; color: var(--muted); padding: 0 10px 10px; text-transform: uppercase; }
+  td { padding: 12px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+  td.mono { font: 500 13px var(--mono); }
+  .pill { display: inline-block; font: 700 11px var(--mono); padding: 3px 8px; border-radius: 99px; background: var(--navy); color: var(--paper); }
+  .pill.office { background: var(--teal); }
+  .pill.off { background: var(--line); color: var(--muted); }
+  tr.disabled td:not(:last-child) { opacity: .5; }
+  .empty { color: var(--muted); padding: 20px 10px; }
+  .filter { display: flex; gap: 8px; margin-bottom: 14px; }
+  .filter input { max-width: 260px; padding: 9px 12px; }
+  dialog { border: 0; border-radius: 18px; padding: 24px; width: min(420px, calc(100vw - 32px)); background: var(--card); color: var(--navy); }
+  dialog::backdrop { background: rgba(20, 28, 47, .45); }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <svg width="54" height="38" viewBox="60 40 1080 770" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <g stroke="#F3EFE6" stroke-width="40">
+      <path d="M 347.1 778.3 C 347.1 778.3 115.1 843.1 89.8 730.5 C 55.7 578.8 461.1 538.3 541.7 420.0 C 603.0 330.2 566.0 244.0 495.9 213.8 C 422.0 182.0 312.8 211.5 302.5 330.3 C 294.9 418.1 422.8 629.4 576.7 722.0 C 699.5 795.9 845.6 762.9 866.3 610.4"/>
+      <path d="M 239.0 522.0 C 122.7 345.2 195.5 88.6 416.4 79.1 C 699.6 66.9 737.7 361.1 639.3 524.7 C 540.9 688.3 433.5 777.8 433.5 777.8 C 433.5 777.8 306.4 623.4 270.6 573.2"/>
+      <path d="M 1016.3 388.7 C 1016.3 388.7 985.2 368.3 961.4 362.5 C 930.9 355.1 897.6 374.1 895.7 399.3 C 892.0 450.3 899.7 572.7 899.7 572.7 C 899.7 572.7 870.4 615.3 836.2 576.2 C 831.8 524.0 835.7 412.9 835.7 412.9 C 835.7 412.9 810.6 389.3 802.7 368.9 C 798.5 358.0 825.5 281.3 837.3 250.7 C 848.5 221.9 894.0 257.4 917.0 199.0 C 963.3 198.9 990.9 237.0 994.2 242.7 C 997.6 248.4 961.9 279.4 982.1 291.6 C 1019.9 314.6 1016.3 388.7 1016.3 388.7 Z"/>
+      <path d="M 942.4 202.8 C 942.4 202.8 983.5 123.2 1000.3 109.3 C 1017.1 95.4 1100.6 55.5 1109.6 58.3 C 1118.5 61.2 1125.6 100.4 1118.2 108.8 C 1110.9 117.2 1052.1 135.0 1036.0 147.6 C 1020.0 160.2 982.7 226.1 982.7 226.1 C 982.7 226.1 942.4 202.8 942.4 202.8 Z"/>
+    </g>
+    <path stroke="#E9A23B" stroke-width="34" d="M 910.1 542.9 C 910.1 542.9 985.1 542.9 985.1 542.9 C 985.1 542.9 1009.0 544.9 1013.5 515.7 C 1018.0 486.6 1014.3 393.4 1014.3 393.4 C 1014.3 393.4 975.4 373.4 975.4 373.4 C 975.4 373.4 943.0 397.3 938.5 417.8 C 934.0 438.2 969.2 501.3 969.2 501.3"/>
+  </svg>
+  <h1>Fuel Drop</h1><span class="tag">ADMIN</span>
+  <span class="spacer"></span>
+  <span class="who" id="who"></span>
+  <button class="btn ghost" id="signout" style="color:var(--paper);border-color:#4A5878" hidden>Sign out</button>
+</header>
+
+<main>
+  <!-- Sign in -->
+  <section id="login" class="card login" hidden>
+    <h2>Admin sign in</h2>
+    <p class="sub">Use your admin mobile number and password.</p>
+    <form id="loginForm">
+      <label for="lPhone">Mobile number</label>
+      <div class="phone"><span>+973</span><input id="lPhone" class="mono" inputmode="numeric" maxlength="8" autocomplete="username" placeholder="3600 0000" required></div>
+      <label for="lPass">Password</label>
+      <input id="lPass" type="password" autocomplete="current-password" required>
+      <div class="err" id="lErr"></div>
+      <button class="btn block" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="dash" hidden>
+    <h2>Staff accounts</h2>
+    <p class="sub">Drivers and office users sign in to the app with the mobile number and password you set here.</p>
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin:0 0 6px;font:500 20px var(--serif)">Add staff</h3>
+        <form id="createForm" autocomplete="off">
+          <label>Role</label>
+          <div class="seg" id="roleSeg">
+            <button type="button" data-role="driver" class="on">Driver</button>
+            <button type="button" data-role="office">Office</button>
+          </div>
+          <label for="cName">Name</label>
+          <input id="cName" placeholder="Yousif A." required>
+          <label for="cPhone">Mobile number</label>
+          <div class="phone"><span>+973</span><input id="cPhone" class="mono" inputmode="numeric" maxlength="8" placeholder="3600 0000" required></div>
+          <div id="tankerBox">
+            <label for="cTanker">Tanker</label>
+            <select id="cTanker"></select>
+          </div>
+          <label for="cPass">Temporary password</label>
+          <div class="row">
+            <input id="cPass" class="mono" minlength="6" required>
+            <button type="button" class="btn ghost" id="gen" title="Generate a password">Generate</button>
+          </div>
+          <div class="err" id="cErr"></div>
+          <button class="btn block" type="submit" id="cBtn">Create account</button>
+          <div class="ok" id="cOk" hidden></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="filter">
+          <input id="q" placeholder="Search name or number">
+          <div class="seg" id="showSeg" style="flex:0 0 auto">
+            <button type="button" data-show="all" class="on">All</button>
+            <button type="button" data-show="driver">Drivers</button>
+            <button type="button" data-show="office">Office</button>
+          </div>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Name</th><th>Role</th><th>Mobile</th><th>Tanker</th><th></th></tr></thead>
+            <tbody id="staff"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="editDlg">
+  <form method="dialog" id="editForm">
+    <h3 style="margin:0;font:500 22px var(--serif)">Edit staff</h3>
+    <label for="eName">Name</label>
+    <input id="eName" required>
+    <div id="eTankerBox">
+      <label for="eTanker">Tanker</label>
+      <select id="eTanker"></select>
+    </div>
+    <div class="err" id="eErr"></div>
+    <div class="actions">
+      <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn small" id="eSave" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged,
+  setPersistence, inMemoryPersistence } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getDatabase, ref, get, update, onValue, push, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+
+// Same project as lib/firebase_options.dart (web).
+const config = {
+  apiKey: 'AIzaSyBL2uPlH-105CIdiE6t3yYXCXU7YIf55SU',
+  appId: '1:221190802035:web:47229c09d0b1478382b806',
+  messagingSenderId: '221190802035',
+  projectId: 'fuel-drop-bh',
+  authDomain: 'fuel-drop-bh.firebaseapp.com',
+  databaseURL: 'https://fuel-drop-bh-default-rtdb.europe-west1.firebasedatabase.app',
+  storageBucket: 'fuel-drop-bh.firebasestorage.app',
+};
+const app = initializeApp(config);
+const auth = getAuth(app);
+const db = getDatabase(app);
+// Accounts are created on a second app instance so the admin stays signed in.
+const creatorAuth = getAuth(initializeApp(config, 'creator'));
+await setPersistence(creatorAuth, inMemoryPersistence);
+
+// Keep in sync with phoneEmail() in lib/data/session.dart.
+const phoneEmail = (e164) => `${e164.replace(/\D/g, '')}@phone.fueldrop.app`;
+const $ = (id) => document.getElementById(id);
+const digits = (s) => s.replace(/\D/g, '');
+
+let me = null, tankers = {}, users = {}, role = 'driver', show = 'all', unsub = [];
+
+// ---------- auth ----------
+onAuthStateChanged(auth, async (u) => {
+  unsub.forEach((f) => f()); unsub = [];
+  me = null;
+  if (u) {
+    const isAdmin = (await get(ref(db, `admins/${u.uid}`)).catch(() => null))?.val() === true;
+    if (!isAdmin) {
+      await signOut(auth);
+      $('lErr').textContent = 'This account is not an admin.';
+      return;
+    }
+    const profile = (await get(ref(db, `users/${u.uid}`))).val() ?? {};
+    me = { uid: u.uid, name: profile.name || 'Admin' };
+    $('who').textContent = `${me.name} · ${profile.phone ?? ''}`;
+    unsub.push(onValue(ref(db, 'tankers'), (s) => { tankers = s.val() ?? {}; fillTankers(); render(); }));
+    unsub.push(onValue(ref(db, 'users'), (s) => { users = s.val() ?? {}; render(); }));
+  }
+  $('login').hidden = !!me;
+  $('dash').hidden = !me;
+  $('signout').hidden = !me;
+  if (!me) $('who').textContent = '';
+});
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('lErr').textContent = '';
+  const d = digits($('lPhone').value);
+  if (d.length !== 8) return ($('lErr').textContent = 'Enter an 8-digit Bahrain number');
+  try {
+    await signInWithEmailAndPassword(auth, phoneEmail('+973' + d), $('lPass').value);
+  } catch (err) {
+    $('lErr').textContent = authMessage(err);
+  }
+});
+$('signout').addEventListener('click', () => signOut(auth));
+
+function authMessage(err) {
+  return ({
+    'auth/invalid-credential': 'Wrong phone number or password',
+    'auth/email-already-in-use': 'This mobile number already has an account',
+    'auth/weak-password': 'Password must be at least 6 characters',
+    'auth/too-many-requests': 'Too many attempts — try again in a few minutes',
+    'auth/operation-not-allowed': 'Email/Password sign-in is not enabled in the Firebase console',
+    'auth/configuration-not-found': 'Firebase Authentication is not set up for this project yet',
+  })[err.code] ?? err.message;
+}
+
+// ---------- create ----------
+for (const b of $('roleSeg').children) {
+  b.addEventListener('click', () => {
+    role = b.dataset.role;
+    for (const x of $('roleSeg').children) x.classList.toggle('on', x === b);
+    $('tankerBox').hidden = role !== 'driver';
+  });
+}
+$('gen').addEventListener('click', () => {
+  // No look-alike characters (0/O, 1/l/I): staff read these off a screen or a note.
+  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const r = crypto.getRandomValues(new Uint32Array(10));
+  $('cPass').value = Array.from(r, (n) => abc[n % abc.length]).join('');
+});
+
+$('createForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('cErr').textContent = '';
+  $('cOk').hidden = true;
+  const name = $('cName').value.trim(), d = digits($('cPhone').value), pass = $('cPass').value;
+  const tankerId = role === 'driver' ? $('cTanker').value || null : null;
+  if (!name) return ($('cErr').textContent = 'Enter a name');
+  if (d.length !== 8) return ($('cErr').textContent = 'Enter an 8-digit Bahrain number');
+  if (pass.length < 6) return ($('cErr').textContent = 'Password must be at least 6 characters');
+  const e164 = '+973' + d;
+  $('cBtn').disabled = true;
+  try {
+    const cred = await createUserWithEmailAndPassword(creatorAuth, phoneEmail(e164), pass);
+    const uid = cred.user.uid;
+    await signOut(creatorAuth);
+    const u = { [`users/${uid}`]: { role, name, phone: e164, tankerId, createdAt: serverTimestamp(), createdBy: me.uid } };
+    if (tankerId) Object.assign(u, assignTanker(tankerId, name, e164, null));
+    u[`events/${push(ref(db, 'events')).key}`] = { time: Date.now(), actor: 'Admin', text: `Created ${role} account · ${name}`, tankerId };
+    await update(ref(db), u);
+    $('cOk').innerHTML = '';
+    $('cOk').append('Created. Share these sign-in details with ', name, ':', document.createElement('br'));
+    const c = document.createElement('code'); c.textContent = `${e164}  ·  ${pass}`; $('cOk').append(c);
+    $('cOk').hidden = false;
+    $('createForm').reset();
+    $('tankerBox').hidden = role !== 'driver';
+  } catch (err) {
+    $('cErr').textContent = authMessage(err);
+  } finally {
+    $('cBtn').disabled = false;
+  }
+});
+
+/** Updates for pointing a tanker at a driver, clearing the driver's previous tanker. */
+function assignTanker(tankerId, name, phone, previous) {
+  const u = {};
+  if (previous && previous !== tankerId) {
+    u[`tankers/${previous}/driverName`] = '';
+    u[`tankers/${previous}/driverPhone`] = '';
+  }
+  if (tankerId) {
+    u[`tankers/${tankerId}/driverName`] = name;
+    u[`tankers/${tankerId}/driverPhone`] = phone;
+  }
+  return u;
+}
+
+function fillTankers() {
+  for (const sel of [$('cTanker'), $('eTanker')]) {
+    const v = sel.value;
+    sel.replaceChildren(new Option('— None —', ''));
+    for (const [id, t] of Object.entries(tankers).sort((a, b) => (a[1].code ?? '').localeCompare(b[1].code ?? ''))) {
+      sel.append(new Option(`${t.code ?? id} · ${t.plate ?? ''}${t.driverName ? ' — ' + t.driverName : ''}`, id));
+    }
+    sel.value = v;
+  }
+}
+
+// ---------- list ----------
+$('q').addEventListener('input', render);
+for (const b of $('showSeg').children) {
+  b.addEventListener('click', () => {
+    show = b.dataset.show;
+    for (const x of $('showSeg').children) x.classList.toggle('on', x === b);
+    render();
+  });
+}
+
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const rows = Object.entries(users)
+    .filter(([, u]) => (u.role === 'driver' || u.role === 'office') && (show === 'all' || u.role === show))
+    .filter(([, u]) => !q || `${u.name} ${u.phone}`.toLowerCase().includes(q))
+    .sort((a, b) => (a[1].name ?? '').localeCompare(b[1].name ?? ''));
+  const body = $('staff');
+  body.replaceChildren();
+  if (!rows.length) {
+    const td = document.createElement('td');
+    td.colSpan = 5; td.className = 'empty'; td.textContent = 'No staff yet — add the first one on the left.';
+    body.append(document.createElement('tr')).append(td);
+    return;
+  }
+  for (const [uid, u] of rows) {
+    const tr = body.insertRow();
+    if (u.disabled) tr.className = 'disabled';
+    const cell = (text, cls) => { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; return td; };
+    cell(u.name ?? '');
+    const pill = document.createElement('span');
+    pill.className = 'pill' + (u.disabled ? ' off' : u.role === 'office' ? ' office' : '');
+    pill.textContent = u.disabled ? 'DISABLED' : u.role.toUpperCase();
+    tr.insertCell().append(pill);
+    cell(u.phone ?? '', 'mono');
+    cell(u.tankerId ? (tankers[u.tankerId]?.code ?? u.tankerId) : '—', 'mono');
+    const act = tr.insertCell();
+    act.style.whiteSpace = 'nowrap';
+    act.style.textAlign = 'right';
+    const btn = (label, fn) => { const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = label; b.onclick = fn; act.append(b, ' '); };
+    btn('Edit', () => openEdit(uid, u));
+    if (uid !== me.uid) btn(u.disabled ? 'Enable' : 'Disable', () => setDisabled(uid, u, !u.disabled));
+  }
+}
+
+async function setDisabled(uid, u, disabled) {
+  const upd = { [`users/${uid}/disabled`]: disabled || null };
+  upd[`events/${push(ref(db, 'events')).key}`] = { time: Date.now(), actor: 'Admin', text: `${disabled ? 'Disabled' : 'Enabled'} ${u.role} account · ${u.name}` };
+  // A disabled driver no longer shows as the tanker's driver.
+  if (u.tankerId) Object.assign(upd, disabled ? assignTanker(null, '', '', u.tankerId) : assignTanker(u.tankerId, u.name, u.phone, null));
+  await update(ref(db), upd);
+}
+
+// ---------- edit ----------
+let editing = null;
+function openEdit(uid, u) {
+  editing = { uid, u };
+  $('eName').value = u.name ?? '';
+  $('eTankerBox').hidden = u.role !== 'driver';
+  $('eTanker').value = u.tankerId ?? '';
+  $('eErr').textContent = '';
+  $('editDlg').showModal();
+}
+$('editForm').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'save') return;
+  e.preventDefault();
+  const { uid, u } = editing;
+  const name = $('eName').value.trim();
+  if (!name) return ($('eErr').textContent = 'Enter a name');
+  const tankerId = u.role === 'driver' ? $('eTanker').value || null : null;
+  const upd = { [`users/${uid}/name`]: name, [`users/${uid}/tankerId`]: tankerId };
+  if (u.role === 'driver' && !u.disabled) Object.assign(upd, assignTanker(tankerId, name, u.phone, u.tankerId));
+  try {
+    await update(ref(db), upd);
+    $('editDlg').close();
+  } catch (err) {
+    $('eErr').textContent = err.message;
+  }
+});
+</script>
+</body>
+</html>

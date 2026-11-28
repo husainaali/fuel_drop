@@ -263,6 +263,8 @@ class _RouteBodyState extends State<_RouteBody> {
                 ),
               ),
             ),
+            const SizedBox(width: 8),
+            SquareButton(icon: Ic.user, label: 'Profile and settings', dark: true, onTap: () => context.go('/d/settings')),
           ]),
           const SizedBox(height: 16),
           Container(

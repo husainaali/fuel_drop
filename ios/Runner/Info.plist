@@ -22,10 +22,27 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>app-1-221190802035-ios-008a699748f1551782b806</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NFCReaderUsageDescription</key>
+	<string>Tap the NFC tag on a tank to confirm the right tank gets the fuel.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Drivers photograph the pump meter as proof of each delivery.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Fuel Drop uses your location to pin delivery sites and show tankers on the map.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -65,23 +82,6 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Fuel Drop uses your location to pin delivery sites and show tankers on the map.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Drivers photograph the pump meter as proof of each delivery.</string>
-	<key>NFCReaderUsageDescription</key>
-	<string>Tap the NFC tag on a tank to confirm the right tank gets the fuel.</string>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>app-1-221190802035-ios-008a699748f1551782b806</string>
-			</array>
-		</dict>
 	</array>
 </dict>
 </plist>

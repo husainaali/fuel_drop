@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,8 +14,12 @@ class SessionState {
   final AppUser? user;
 }
 
-/// Signed-in user and their role. Customers self-register; drivers and office
-/// staff must be listed under staff/{phone} by the office first.
+/// Firebase Auth has no phone + password sign-in, so each phone number maps to
+/// an email/password account. Keep in sync with admin/index.html and tool/make_admin.mjs.
+String phoneEmail(String e164) => '${e164.replaceAll(RegExp(r'\D'), '')}@phone.fueldrop.app';
+
+/// Signed-in user and their role. Customers register themselves; drivers and
+/// office staff are created by an admin on the admin web page (admin/index.html).
 class Session extends Notifier<SessionState> {
   @override
   SessionState build() {
@@ -28,12 +30,11 @@ class Session extends Notifier<SessionState> {
 
   AppUser? get user => state.user;
 
-  // Phone verification state
-  String? _verificationId;
-  ConfirmationResult? _webConfirmation;
-  int? _resendToken;
+  // While registering, the auth account exists before users/{uid} does.
+  bool _registering = false;
 
   Future<void> _onAuth(User? u) async {
+    if (_registering) return;
     AppUser? loaded;
     if (u != null) {
       try {
@@ -41,90 +42,118 @@ class Session extends Notifier<SessionState> {
       } catch (_) {
         loaded = null;
       }
+      if (loaded == null || loaded.disabled) {
+        await FirebaseAuth.instance.signOut();
+        loaded = null;
+      }
     }
     state = SessionState(ready: true, user: loaded);
   }
 
-  /// Sends the SMS code. Completes when the code has been sent (or, on Android,
-  /// when the code was auto-retrieved and the user is already signed in).
-  Future<void> sendCode(String phone) async {
-    final auth = FirebaseAuth.instance;
-    if (kIsWeb) {
-      _webConfirmation = await auth.signInWithPhoneNumber(phone);
-      return;
-    }
-    final done = Completer<void>();
-    await auth.verifyPhoneNumber(
-      phoneNumber: phone,
-      forceResendingToken: _resendToken,
-      verificationCompleted: (cred) async {
-        await auth.signInWithCredential(cred);
-        if (!done.isCompleted) done.complete();
-      },
-      verificationFailed: (e) {
-        if (!done.isCompleted) done.completeError(e);
-      },
-      codeSent: (id, token) {
-        _verificationId = id;
-        _resendToken = token;
-        if (!done.isCompleted) done.complete();
-      },
-      codeAutoRetrievalTimeout: (id) => _verificationId = id,
-    );
-    return done.future;
-  }
-
-  Future<User> verify(String code) async {
-    final auth = FirebaseAuth.instance;
-    if (auth.currentUser != null) return auth.currentUser!;
-    final UserCredential cred;
-    if (kIsWeb) {
-      cred = await _webConfirmation!.confirm(code);
-    } else {
-      cred = await auth.signInWithCredential(
-          PhoneAuthProvider.credential(verificationId: _verificationId!, smsCode: code));
-    }
-    return cred.user!;
-  }
-
-  /// After OTP: make sure users/{uid} exists for the chosen role.
   /// Returns an error message, or null on success.
-  Future<String?> finishSignIn({
-    required User fbUser,
-    required Role wanted,
-    String kind = 'company',
-    String name = '',
-    String? cr,
-  }) async {
-    final phone = fbUser.phoneNumber ?? '';
-    var u = await Repo.i.loadUser(fbUser.uid);
-    if (u == null) {
-      if (wanted == Role.customer) {
-        final staff = await _staffOrNull(phone);
-        if (staff != null) {
-          u = await Repo.i.linkStaff(fbUser.uid, phone, staff);
-        } else {
-          if (name.trim().isEmpty) return 'Enter your ${kind == 'company' ? 'company' : 'full'} name';
-          u = await Repo.i.createCustomer(uid: fbUser.uid, phone: phone, kind: kind, name: name.trim(), cr: cr);
-        }
-      } else {
-        final staff = await _staffOrNull(phone);
-        if (staff == null) {
-          await FirebaseAuth.instance.signOut();
-          return '$phone is not registered as office or driver staff. Ask the office to add you.';
-        }
-        u = await Repo.i.linkStaff(fbUser.uid, phone, staff);
-      }
+  Future<String?> signIn(String e164, String password) async {
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(email: phoneEmail(e164), password: password);
+    } on FirebaseAuthException catch (e) {
+      return switch (e.code) {
+        'invalid-credential' || 'wrong-password' || 'user-not-found' => 'Wrong phone number or password',
+        'user-disabled' => 'This account has been disabled. Contact the office.',
+        'too-many-requests' => 'Too many attempts. Try again in a few minutes.',
+        'network-request-failed' => 'No connection. Check your internet and try again.',
+        _ => e.message ?? e.code,
+      };
+    }
+    final u = await Repo.i.loadUser(FirebaseAuth.instance.currentUser!.uid);
+    if (u == null || u.disabled) {
+      await FirebaseAuth.instance.signOut();
+      return u == null ? 'No Fuel Drop profile for this number.' : 'This account has been disabled. Contact the office.';
     }
     state = SessionState(ready: true, user: u);
     return null;
   }
 
-  Future<Map<String, dynamic>?> _staffOrNull(String phone) async {
+  /// Customer self-registration. Returns an error message, or null on success.
+  Future<String?> register({
+    required String e164,
+    required String password,
+    required String kind,
+    required String name,
+    String? cr,
+  }) async {
+    _registering = true;
     try {
-      return await Repo.i.staffEntry(phone);
-    } catch (_) {
-      return null; // rules deny reading entries that are not yours
+      final cred = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: phoneEmail(e164), password: password);
+      final u = await Repo.i.createCustomer(uid: cred.user!.uid, phone: e164, kind: kind, name: name, cr: cr);
+      state = SessionState(ready: true, user: u);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return switch (e.code) {
+        'email-already-in-use' => 'This number already has an account. Sign in instead.',
+        'weak-password' => 'Choose a stronger password (at least 6 characters).',
+        'network-request-failed' => 'No connection. Check your internet and try again.',
+        _ => e.message ?? e.code,
+      };
+    } catch (e) {
+      // Profile write failed: drop the half-made auth account so the number can retry.
+      await FirebaseAuth.instance.currentUser?.delete();
+      return '$e';
+    } finally {
+      _registering = false;
+    }
+  }
+
+  /// Reloads the profile after an edit so every screen shows the new name.
+  Future<void> refreshUser() async {
+    final u = state.user;
+    if (u == null) return;
+    final fresh = await Repo.i.loadUser(u.uid);
+    if (fresh != null) state = SessionState(ready: true, user: fresh);
+  }
+
+  Future<String?> _reauth(String password) async {
+    final fu = FirebaseAuth.instance.currentUser, me = state.user;
+    if (fu == null || me == null) return 'You are signed out. Sign in again.';
+    try {
+      await fu.reauthenticateWithCredential(
+          EmailAuthProvider.credential(email: phoneEmail(me.phone), password: password));
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return switch (e.code) {
+        'invalid-credential' || 'wrong-password' => 'That password is not correct.',
+        'too-many-requests' => 'Too many attempts. Try again in a few minutes.',
+        'network-request-failed' => 'No connection. Check your internet and try again.',
+        _ => e.message ?? e.code,
+      };
+    }
+  }
+
+  /// Returns an error message, or null on success.
+  Future<String?> changePassword(String current, String next) async {
+    final err = await _reauth(current);
+    if (err != null) return err;
+    try {
+      await FirebaseAuth.instance.currentUser!.updatePassword(next);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return e.code == 'weak-password' ? 'Choose a stronger password (at least 6 characters).' : (e.message ?? e.code);
+    }
+  }
+
+  /// Customers only. Asks for the password again, removes their data, then the login itself.
+  Future<String?> deleteAccount(String password) async {
+    final me = state.user;
+    if (me == null || me.role != Role.customer) return 'Only customer accounts can be deleted here.';
+    final err = await _reauth(password);
+    if (err != null) return err;
+    try {
+      final blocked = await Repo.i.deleteCustomer(me);
+      if (blocked != null) return blocked;
+      await FirebaseAuth.instance.currentUser!.delete();
+      state = const SessionState(ready: true);
+      return null;
+    } catch (e) {
+      return '$e';
     }
   }
 

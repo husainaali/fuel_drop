@@ -10,7 +10,9 @@ import 'screens/driver.dart';
 import 'screens/office.dart';
 import 'screens/office_admin.dart';
 import 'screens/onboarding.dart';
+import 'screens/settings.dart';
 import 'widgets/common.dart';
+import 'widgets/transitions.dart';
 
 /// Navigation lives in Riverpod. A location is a path string ('/c/track/42');
 /// the page stack is that location plus its parents, so system back and the
@@ -44,7 +46,7 @@ class Nav extends Notifier<List<String>> {
     if (!s.ready) return '/splash';
     final path = Uri.parse(loc).path;
     final u = s.user;
-    final public = path == '/' || path == '/login';
+    final public = path == '/' || path == '/login' || path == '/register';
     if (u == null) return public ? loc : '/';
     final home = homeOf(u.role);
     if (public || path == '/splash' || !path.startsWith(home)) return home;
@@ -57,7 +59,8 @@ class Nav extends Notifier<List<String>> {
   }
 
   static String? _parentOf(List<String> seg) => switch (seg) {
-        ['login'] => '/',
+        ['login'] || ['register'] => '/',
+        [final r, 'settings', _] => '/$r/settings',
         ['c', 'receipt', final id] => '/c/track/$id',
         ['d', 'dispense', final id] => '/d/job/$id',
         ['d', 'handover', final id] => '/d/dispense/$id',
@@ -74,7 +77,11 @@ Widget _screen(String loc) {
   return switch (uri.pathSegments) {
     ['splash'] => const Scaffold(body: Center(child: FdLogo(width: 90))),
     [] => const WelcomeScreen(),
-    ['login'] => LoginScreen(role: Role.values.firstWhere((r) => r.name == q['role'], orElse: () => Role.customer)),
+    ['login'] => const LoginScreen(),
+    ['register'] => const RegisterScreen(),
+    // Profile and settings (every role)
+    [_, 'settings'] => const SettingsScreen(),
+    [_, 'settings', final page] => SettingsPage(page: page),
     // Customer
     ['c'] => const CustomerHome(),
     ['c', 'assets'] => const AssetsScreen(),
@@ -115,7 +122,7 @@ class AppRouterDelegate extends RouterDelegate<Object>
   Widget build(BuildContext context) => Navigator(
         key: navigatorKey,
         pages: [
-          for (final loc in ref.read(navProvider)) MaterialPage(key: ValueKey(loc), name: loc, child: _screen(loc)),
+          for (final loc in ref.read(navProvider)) BlurFadePage(key: ValueKey(loc), name: loc, child: _screen(loc)),
         ],
         onDidRemovePage: (page) => ref.read(navProvider.notifier)._removed(page.name),
       );

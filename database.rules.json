@@ -1,106 +1,108 @@
 {
   "rules": {
-    "staff": {
-      ".read": "auth != null && root.child('staff').child(auth.token.phone_number).child('role').val() === 'office'",
-      ".write": "auth != null && root.child('staff').child(auth.token.phone_number).child('role').val() === 'office'",
-      "$phone": {
-        ".read": "auth != null && auth.token.phone_number === $phone"
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
       }
     },
-
     "users": {
+      ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'office' && root.child('users').child(auth.uid).child('disabled').val() !== true) || root.child('admins').child(auth.uid).val() === true)",
+      ".indexOn": [
+        "role",
+        "phone"
+      ],
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.token.phone_number).child('role').val() === 'office')",
-        ".write": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ((auth.uid === $uid && data.child('disabled').val() !== true) || root.child('admins').child(auth.uid).val() === true)",
+        ".validate": "root.child('admins').child(auth.uid).val() === true || newData.child('disabled').val() === data.child('disabled').val()",
         "role": {
-          ".validate": "newData.val() === 'customer' || newData.val() === root.child('staff').child(auth.token.phone_number).child('role').val()"
+          ".validate": "root.child('admins').child(auth.uid).val() === true || newData.val() === data.val() || (!data.exists() && newData.val() === 'customer')"
         },
         "tankerId": {
-          ".validate": "newData.val() === root.child('staff').child(auth.token.phone_number).child('tankerId').val()"
+          ".validate": "root.child('admins').child(auth.uid).val() === true || newData.val() === data.val()"
         },
         "companyId": {
-          ".validate": "newData.parent().parent().parent().child('companies').child(newData.val()).child('ownerUid').val() === auth.uid"
+          ".validate": "root.child('admins').child(auth.uid).val() === true || newData.val() === data.val() || newData.parent().parent().parent().child('companies').child(newData.val()).child('ownerUid').val() === auth.uid"
         }
       }
     },
-
     "companies": {
-      ".read": "auth != null && root.child('staff').child(auth.token.phone_number).exists()",
+      ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true)",
       "$cid": {
         ".read": "auth != null && root.child('users').child(auth.uid).child('companyId').val() === $cid",
-        ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || data.child('ownerUid').val() === auth.uid || root.child('staff').child(auth.token.phone_number).child('role').val() === 'office')"
+        ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || data.child('ownerUid').val() === auth.uid || (root.child('users').child(auth.uid).child('role').val() === 'office' && root.child('users').child(auth.uid).child('disabled').val() !== true))"
       }
     },
-
     "sites": {
       "$cid": {
-        ".read": "auth != null && (root.child('users').child(auth.uid).child('companyId').val() === $cid || root.child('staff').child(auth.token.phone_number).exists())",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('companyId').val() === $cid || root.child('staff').child(auth.token.phone_number).child('role').val() === 'office')"
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('companyId').val() === $cid || ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('companyId').val() === $cid || (root.child('users').child(auth.uid).child('role').val() === 'office' && root.child('users').child(auth.uid).child('disabled').val() !== true))"
       }
     },
-
     "assets": {
       "$cid": {
-        ".read": "auth != null && (root.child('users').child(auth.uid).child('companyId').val() === $cid || root.child('staff').child(auth.token.phone_number).exists())",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('companyId').val() === $cid || root.child('staff').child(auth.token.phone_number).exists())"
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('companyId').val() === $cid || ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('companyId').val() === $cid || ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true))"
       }
     },
-
     "orders": {
-      ".read": "auth != null && (root.child('staff').child(auth.token.phone_number).exists() || (query.orderByChild === 'companyId' && query.equalTo === root.child('users').child(auth.uid).child('companyId').val()))",
-      ".indexOn": ["companyId", "tankerId", "status"],
+      ".read": "auth != null && (((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true) || (query.orderByChild === 'companyId' && query.equalTo === root.child('users').child(auth.uid).child('companyId').val()))",
+      ".indexOn": [
+        "companyId",
+        "tankerId",
+        "status"
+      ],
       "$oid": {
         ".read": "auth != null && data.child('companyId').val() === root.child('users').child(auth.uid).child('companyId').val()",
-        ".write": "auth != null && (root.child('staff').child(auth.token.phone_number).exists() || (!data.exists() && newData.child('companyId').val() === root.child('users').child(auth.uid).child('companyId').val() && newData.child('status').val() === 'placed'))",
+        ".write": "auth != null && (((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true) || (!data.exists() && newData.child('companyId').val() === root.child('users').child(auth.uid).child('companyId').val() && newData.child('status').val() === 'placed'))",
         "rating": {
           ".write": "auth != null && data.parent().child('companyId').val() === root.child('users').child(auth.uid).child('companyId').val()",
           ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
         }
       }
     },
-
     "deliveries": {
       "$oid": {
-        ".read": "auth != null && (root.child('staff').child(auth.token.phone_number).exists() || root.child('orders').child($oid).child('companyId').val() === root.child('users').child(auth.uid).child('companyId').val())",
-        ".write": "auth != null && root.child('staff').child(auth.token.phone_number).exists()"
+        ".read": "auth != null && (((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true) || root.child('orders').child($oid).child('companyId').val() === root.child('users').child(auth.uid).child('companyId').val())",
+        ".write": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true)"
       }
     },
-
     "photos": {
       "$oid": {
-        ".read": "auth != null && (root.child('staff').child(auth.token.phone_number).exists() || root.child('orders').child($oid).child('companyId').val() === root.child('users').child(auth.uid).child('companyId').val())",
-        ".write": "auth != null && root.child('staff').child(auth.token.phone_number).exists()",
-        "$asset": { ".validate": "newData.isString() && newData.val().length < 400000" }
+        ".read": "auth != null && (((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true) || root.child('orders').child($oid).child('companyId').val() === root.child('users').child(auth.uid).child('companyId').val())",
+        ".write": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true)",
+        "$asset": {
+          ".validate": "newData.isString() && newData.val().length < 400000"
+        }
       }
     },
-
     "tankers": {
       ".read": "auth != null",
-      ".write": "auth != null && root.child('staff').child(auth.token.phone_number).child('role').val() === 'office'",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'office' && root.child('users').child(auth.uid).child('disabled').val() !== true)",
       "$tid": {
-        ".write": "auth != null && root.child('staff').child(auth.token.phone_number).child('tankerId').val() === $tid"
+        ".write": "auth != null && root.child('users').child(auth.uid).child('tankerId').val() === $tid && root.child('users').child(auth.uid).child('disabled').val() !== true"
       }
     },
-
     "shiftLedger": {
-      ".read": "auth != null && root.child('staff').child(auth.token.phone_number).exists()",
-      ".write": "auth != null && root.child('staff').child(auth.token.phone_number).exists()"
+      ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true)",
+      ".write": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true)"
     },
-
     "events": {
-      ".read": "auth != null && root.child('staff').child(auth.token.phone_number).exists()",
-      ".indexOn": ["orderId", "tankerId", "time"],
+      ".read": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'office' || root.child('users').child(auth.uid).child('role').val() === 'driver') && root.child('users').child(auth.uid).child('disabled').val() !== true)",
+      ".indexOn": [
+        "orderId",
+        "tankerId",
+        "time"
+      ],
       "$eid": {
         ".write": "auth != null && !data.exists()",
         ".validate": "newData.hasChildren(['time', 'actor', 'text'])"
       }
     },
-
     "config": {
       ".read": "auth != null",
-      ".write": "auth != null && root.child('staff').child(auth.token.phone_number).child('role').val() === 'office'"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'office' && root.child('users').child(auth.uid).child('disabled').val() !== true)"
     },
-
     "counters": {
       "$name": {
         ".read": "auth != null",
